@@ -1,3 +1,282 @@
+@using System.Data;
+@{
+    ViewBag.Title = "Index";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@section featured {
+    <script type="text/javascript" src="~/Scripts/jplot/jquery.jqplot.js"></script>
+    <script type="text/javascript" src="~/Scripts/jplot/jqplot.barRenderer.js"></script>
+    <script type="text/javascript" src="~/Scripts/jplot/jqplot.pieRenderer.js"></script>
+    <script type="text/javascript" src="~/Scripts/jplot/jqplot.categoryAxisRenderer.js"></script>
+    <script type="text/javascript" src="~/Scripts/jplot/jqplot.pointLabels.js"></script>
+    <link rel="stylesheet" type="text/css" href="~/Scripts/jplot/jquery.jqplot.css"/>
+    <div id="content" class="full">
+        <div class="tmt_container">
+            <section class="con_content left">
+                 <script>
+                     var $ = jQuery.noConflict();
+                     $(document).ready(function () {
+                        $(function () {
+                             $(window).scroll(function () {
+                                 var aTop = $('.ad').height();
+                                 if ($(this).scrollTop() >= aTop) {
+                                     //alert('header just passed.');
+                                     // instead of alert you can use to show your ad
+                                     // something like $('#footAd').slideup();
+                                 }
+                             });
+                        });
+
+                        $(function () {
+                             $("#txtDateTo").datepicker({ dateFormat: 'dd/mm/yy' });
+                         });
+                        GetRecords();
+                       
+                        $("#drdCountry").change(function () {
+                            $.ajax({
+                                type: "POST",
+                                url: "../Services/area.asmx/getDropdownlist",
+                                contentType: "application/json; charset=utf-8",
+                                data: JSON.stringify({
+                                    countryId: $("#drdCountry").val()
+                                }),
+                                success: function (response) {
+                                    var dropdown = $('#drdArea');
+                                    dropdown.empty();
+                                    var data = response.d;
+                                    dropdown.append('<option value="">@shoppana.common.GlobalVariation.selectValueAsAll</option>');
+                                if (data == null) {
+                                    $('#drdArea').empty();
+                                    $('#drdArea').append('<option value="">@shoppana.common.GlobalVariation.selectValueAsAll</option>');
+                                }
+                                else {
+                                    for (var i = 0; i < data.length; i++) {
+                                        dropdown.append(
+                                            $('<option>', {
+                                                value: data[i].areaId,
+                                                text: data[i].areaName
+                                            }, '<option/>'))
+                                    }
+                                }
+                            },
+                            error: function (xhr, ajaxOptions, thrownError) {
+                                $('#drdArea').empty();
+                                $('#drdArea').append('<option value="">@shoppana.common.GlobalVariation.selectValueAsAll</option>');
+                                alert(thrownError);
+                            }
+                        });
+                            GetRecords();
+                        });
+
+                         $("#drdArea").change(function () {
+                             GetRecords();
+                         });
+                     });
+
+                     function GetRecords() {
+                         $('.activePager').empty();
+                         var rowCount = $('#tableGridViewContent tr').length;
+                         console.log('row count: ' + rowCount);
+                         $("table").find('tr').slice(0, rowCount-1).remove();
+                         $.ajax({
+                             type: "POST",
+                             url: "../Services/DashBoard.asmx/LoadData",
+                             contentType: "application/json; charset=utf-8",
+                             dataType: "json",
+                             data: JSON.stringify({
+                                 todate: '11/11/2015',
+                                 country: $("#drdCountry").val(),
+                                 area: $("#drdArea").val()
+                             }),
+                             success: OnSuccess,
+                             failure: function (response) {
+                                 alert(response.d);
+                             },
+                             error: function (response) {
+                                 alert(response.d);
+                             }
+                         });
+                     }
+                     function OnSuccess(response) {
+                         var data = response.d;
+                         if (data != null) {
+                             var arrayName = data[0].category1_name.split("#");
+                             var r1 = [];
+                             var r2 = [];
+                             var s1 = [];
+                             var s2 = [];
+                             var weeks = data[0].weeks.split("#");
+                             s1 = data[0].brand_name.split("#");
+                             s2 = data[0].brand_id.split("#");
+
+                             for (i = 0; i < s1.length; i++) {
+                                 var k1 = [];
+                                 k1 = s1[i].split(",");
+                                 var g1 = [];
+                                 for (j = 0; j < k1.length; j++) {
+                                     g1.push(parseInt(k1[j]));
+                                 }
+                                 r1.push(g1);
+                             }
+
+                             for (i = 0; i < s2.length; i++) {
+                                 var k2 = [];
+                                 k2 = s2[i].split(",");
+                                 var g2 = [];
+                                 for (j = 0; j < k2.length; j++) {
+                                     g2.push(parseInt(k2[j]));
+                                 }
+                                 r2.push(g2);
+                             }
+
+                             for (var i = 0; i < arrayName.length - 1; i = i + 2) {
+                                 var html = '<tr><td>';
+                                 html += '<div class="col-md-5">';
+                                 html += '<div id=\'' + arrayName[i] + '\'></div>';
+                                 html += '<div style="text-align: center;"><b>' + arrayName[i] + '</b></div></div><div class="col-md-1"></div>';
+                                 if (i < arrayName.length) {
+                                     html += '<div class="col-md-5">';
+                                     html += '<div id=\'' + arrayName[i + 1] + '\'></div>';
+                                     html += '<div style="text-align: center;"><b>' + arrayName[i + 1] + '</b></div></div>';
+                                 }
+                                 html += '</td></tr>';
+                                 $(".headerRow").before(html);
+                             }
+                             doDrawChart(arrayName, r1, r2, weeks);
+                         }
+                         else {
+                             console.log('null data: ' + data);
+                         }
+                     }
+
+                     function doDrawChart(arrayName, r1, r2, weeks)
+                     {
+                         arr = arrayName;
+                         console.log('arr ' + arrayName);
+                         var ticks = weeks;
+                         for (i = 0; i < arrayName.length; i++) {
+                             plot3 = $.jqplot(arrayName[i], [r1[i], r2[i]], {
+                                 stackSeries: true,
+                                 captureRightClick: true,
+                                 seriesDefaults: {
+                                     renderer: $.jqplot.BarRenderer,
+                                     rendererOptions: {
+                                         barMargin: 30,
+                                         highlightMouseDown: true
+                                     },
+                                     pointLabels: { show: true }
+                                 },
+                                 axes: {
+                                     xaxis: {
+                                         renderer: $.jqplot.CategoryAxisRenderer,
+                                         ticks: ticks
+                                     },
+                                     yaxis: {
+                                         padMin: 0
+                                     }
+                                 },
+                                 legend: {
+                                     show: true,
+                                     location: 'e',
+                                     placement: 'outside'
+                                 },
+                                 series:[
+                                    {label:'Panasonic'},
+                                    {label:'Others'}
+                                 ],
+                             });
+                         }
+                     }
+                     var imgData = $('#FRIDGE').jqplotToImageStr({});
+                     var imgElem = $('<img/>').attr('src', imgData);
+                     $('#imgChart1').append(imgElem);
+                 </script>
+                <div class="left breadcrumbs">
+                    <span>DashBoard</span>/
+                    <a href="/DashBoard">DashBoard</a>
+                </div>
+                <div class="con_title">
+                    <h1>DashBoard List
+                    </h1>
+                </div>
+                <div class="con_article left">
+                        <div id="myTabContent" class="tab-content left">
+                            <div class="tab-pane fade active in" id="draft">
+                               @*<div class="col-md-9">
+                                        <div class="form-group">
+                                            <span>
+                                            <label class="col-md-3 control-label" style="text-align:right; padding-top:8px;">DateTo </label>
+                                            <div class="col-md-6">
+                                                <input class="form-control required" id="txtDateTo" name="txtDateTo" type="datetime-local" />
+                                            </div>
+                                            </span>
+                                        </div>
+                                </div>*@
+                               <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="col-md-1 control-label" style="text-align:right; padding-top:8px;">Country </label>
+                                            <div class="col-md-4">
+                                                <select id="drdCountry" name="drdCountry" class="form-control description">
+                                                    <option value="">@shoppana.common.GlobalVariation.selectValueAsAll</option>
+                                                    @if (ViewBag.drdCountry != null)
+                                                     {
+                                                         foreach (DataRow rows in ViewBag.drdCountry.Rows)
+                                                         {
+                                                            <option value='@rows[0]'>@rows[1]</option>
+                                                         }
+                                                     }
+                                                </select>
+                                            </div>
+                                        </div>
+                                </div>
+                                <div class="col-md-12">
+                                        <div class="form-group">
+                                            <span>
+                                            <label class="col-md-1 control-label" style="text-align:right; padding-top:8px;">Area </label>
+                                            <div class="col-md-4">
+                                                <select id="drdArea" name="drdArea" class="form-control description">
+                                                    <option value="">@shoppana.common.GlobalVariation.selectValueAsAll</option>
+                                                </select>
+                                            </div>
+                                            </span>
+                                        </div>
+                                </div>
+                               <div class="tmt_clr left"></div>
+                               <div class="tab_content_article">
+                                   <table cellpadding="0" cellspacing="0" width="1005" id="tableGridViewContent">
+                                     <tr class="headerRow">
+                                     </tr>
+                                   </table>
+                                </div>
+                                <div class="tmt_clr left"></div>
+                                <div class="pag">
+                                    <div class="listpag left">
+                                        <div class="pagination-container">
+                                            <ul class="pagination">
+                                                <label class="left" style="padding-top: 20px !important;">Page</label>
+                                                <li class="activePager">
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div class="showpage right">
+                                        <label class="left">Showing</label>
+                                        <select class="form-control" id="selectPageSize">
+                                            <option value="50">50</option>
+                                            <option value="100">100</option>
+                                            <option value="150">150</option>
+                                            <option value="200">200</option>
+                                        </select>
+                                    </div>
+                                 </div>
+                                </div>
+                            </div>
+                        </div>
+            </section>
+            </div>
+        </div>
+}
+
 @{
     ViewBag.Title = "Index";
     Layout = "~/Views/Shared/_Layout.cshtml";
